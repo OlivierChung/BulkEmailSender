@@ -192,32 +192,33 @@ try {
 
         # -- GET /browse-file -- open Windows file picker ----
         if ($method -eq "GET" -and $path -eq "/browse-file") {
-            # ShowDialog() requires an STA thread; the HTTP loop runs MTA, so
-            # we spin up a dedicated STA runspace and share results via a
-            # synchronized hashtable.
-            $shared = [hashtable]::Synchronized(@{ Path = "" })
-            $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
-            $rs.ApartmentState = "STA"
-            $rs.Open()
-            $rs.SessionStateProxy.SetVariable("shared", $shared)
-            $ps = [System.Management.Automation.PowerShell]::Create()
-            $ps.Runspace = $rs
-            [void]$ps.AddScript({
-                Add-Type -AssemblyName System.Windows.Forms
-                $dlg = New-Object System.Windows.Forms.OpenFileDialog
-                $dlg.Title            = "Select your Excel file"
-                $dlg.Filter           = "Excel Files|*.xlsx;*.xls;*.xlsm"
-                $dlg.InitialDirectory = [System.Environment]::GetFolderPath("MyDocuments")
-                if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                    $shared.Path = $dlg.FileName
-                }
-            })
-            [void]$ps.Invoke()
-            $ps.Dispose()
-            $rs.Close()
+            # Spawn a powershell.exe -STA child process. The HTTP listener
+            # loop is MTA and ShowDialog() needs STA; a child process is the
+            # only reliable way to get a proper STA thread. The selected path
+            # is returned via stdout; -WindowStyle Hidden suppresses the
+            # console window while TopMost keeps the dialog visible.
+            $script = @'
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost       = $true
+$owner.ShowInTaskbar = $false
+$owner.StartPosition = "CenterScreen"
+$owner.Size          = New-Object System.Drawing.Size(1,1)
+$owner.Show()
+$dlg = New-Object System.Windows.Forms.OpenFileDialog
+$dlg.Title            = "Select your Excel file"
+$dlg.Filter           = "Excel Files|*.xlsx;*.xls;*.xlsm"
+$dlg.InitialDirectory = [Environment]::GetFolderPath("MyDocuments")
+if ($dlg.ShowDialog($owner) -eq "OK") { $dlg.FileName }
+$owner.Dispose()
+'@
+            $encoded  = [Convert]::ToBase64String(
+                            [System.Text.Encoding]::Unicode.GetBytes($script))
+            $selected = (powershell.exe -STA -WindowStyle Hidden -EncodedCommand $encoded)
 
-            if ($shared.Path) {
-                Send-Json $ctx @{ ok = $true; path = $shared.Path }
+            if ($selected) {
+                Send-Json $ctx @{ ok = $true; path = $selected.Trim() }
             } else {
                 Send-Json $ctx @{ ok = $false; path = "" }
             }
