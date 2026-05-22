@@ -192,14 +192,32 @@ try {
 
         # -- GET /browse-file -- open Windows file picker ----
         if ($method -eq "GET" -and $path -eq "/browse-file") {
-            # Use Windows Forms OpenFileDialog via PowerShell
-            Add-Type -AssemblyName System.Windows.Forms
-            $dlg = [System.Windows.Forms.OpenFileDialog]::new()
-            $dlg.Title  = "Select your Excel file"
-            $dlg.Filter = "Excel Files|*.xlsx;*.xls;*.xlsm"
-            $dlg.InitialDirectory = [System.Environment]::GetFolderPath("MyDocuments")
-            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-                Send-Json $ctx @{ ok = $true; path = $dlg.FileName }
+            # ShowDialog() requires an STA thread; the HTTP loop runs MTA, so
+            # we spin up a dedicated STA runspace and share results via a
+            # synchronized hashtable.
+            $shared = [hashtable]::Synchronized(@{ Path = "" })
+            $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
+            $rs.ApartmentState = "STA"
+            $rs.Open()
+            $rs.SessionStateProxy.SetVariable("shared", $shared)
+            $ps = [System.Management.Automation.PowerShell]::Create()
+            $ps.Runspace = $rs
+            [void]$ps.AddScript({
+                Add-Type -AssemblyName System.Windows.Forms
+                $dlg = New-Object System.Windows.Forms.OpenFileDialog
+                $dlg.Title            = "Select your Excel file"
+                $dlg.Filter           = "Excel Files|*.xlsx;*.xls;*.xlsm"
+                $dlg.InitialDirectory = [System.Environment]::GetFolderPath("MyDocuments")
+                if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                    $shared.Path = $dlg.FileName
+                }
+            })
+            [void]$ps.Invoke()
+            $ps.Dispose()
+            $rs.Close()
+
+            if ($shared.Path) {
+                Send-Json $ctx @{ ok = $true; path = $shared.Path }
             } else {
                 Send-Json $ctx @{ ok = $false; path = "" }
             }
