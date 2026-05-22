@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bulk Email Sender</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
+<style>
+  :root {
+    --blue:    #0054a6;
+    --blue-lt: #e8f0fb;
+    --green:   #1a7f4b;
+    --red:     #c0392b;
+    --gray:    #f4f5f7;
+    --border:  #d0d5dd;
+    --text:    #1a1a2e;
+    --sub:     #555e6d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Calibri, sans-serif;
+    font-size: 13px;
+    background: #eef1f6;
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--blue);
+    color: #fff;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  }
+  header svg { flex-shrink: 0; }
+  header h1 { font-size: 18px; font-weight: 600; letter-spacing: .3px; }
+  header small { font-size: 11px; opacity: .75; margin-left: auto; }
+
+  /* ── Layout ── */
+  .container { max-width: 940px; margin: 24px auto; padding: 0 16px 40px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--blue);
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--blue-lt);
+  }
+
+  /* ── Form elements ── */
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 4px; }
+  input[type=text], select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text);
+    background: #fff;
+    transition: border .15s;
+  }
+  input[type=text]:focus, select:focus {
+    outline: none;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(0,84,166,.1);
+  }
+
+  .row { display: flex; gap: 14px; }
+  .row .field { flex: 1; }
+
+  /* ── File upload ── */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+  }
+  .upload-area:hover, .upload-area.drag { border-color: var(--blue); background: var(--blue-lt); }
+  .upload-area input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-area .icon { font-size: 28px; margin-bottom: 6px; }
+  .upload-area p { color: var(--sub); font-size: 12px; }
+  .upload-area strong { color: var(--blue); }
+  #file-info { margin-top: 10px; font-size: 12px; color: var(--green); font-weight: 600; }
+
+  /* ── Placeholders ── */
+  #ph-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 12px;
+    background: #fffbe6;
+    border: 1px solid #f0d800;
+    border-radius: 7px;
+    margin-bottom: 14px;
+    min-height: 38px;
+    align-items: center;
+  }
+  #ph-bar .ph-label { font-size: 11px; color: #888; margin-right: 4px; }
+  .ph-chip {
+    padding: 3px 10px;
+    background: var(--blue-lt);
+    border: 1px solid #aac8f0;
+    border-radius: 20px;
+    font-size: 11.5px;
+    color: var(--blue);
+    cursor: pointer;
+    font-weight: 600;
+    transition: background .15s;
+    user-select: none;
+  }
+  .ph-chip:hover { background: #c8deff; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 0; margin-bottom: 0; }
+  .tab-btn {
+    padding: 8px 22px;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    background: var(--gray);
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 7px 7px 0 0;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .tab-btn.active {
+    background: #fff;
+    color: var(--blue);
+    border-color: var(--border);
+    border-bottom: 1px solid #fff;
+    margin-bottom: -1px;
+    z-index: 1;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Quill editor ── */
+  .editor-wrap {
+    border: 1px solid var(--border);
+    border-radius: 0 7px 7px 7px;
+    overflow: hidden;
+  }
+  .ql-toolbar.ql-snow {
+    border: none;
+    border-bottom: 1px solid var(--border);
+    background: #f7f8fa;
+    padding: 5px 7px;
+    font-family: 'Segoe UI', Calibri, sans-serif;
+  }
+  .ql-container.ql-snow {
+    border: none;
+    font-family: Calibri, sans-serif;
+    font-size: 11pt;
+  }
+  .ql-editor {
+    min-height: 240px;
+    max-height: 360px;
+    overflow-y: auto;
+    line-height: 1.6;
+    font-family: Calibri, sans-serif;
+    font-size: 11pt;
+  }
+  .ql-editor.ql-blank::before {
+    font-style: italic;
+    color: #aaa;
+  }
+  .ql-font-calibri          { font-family: Calibri, sans-serif; }
+  .ql-font-arial            { font-family: Arial, sans-serif; }
+  .ql-font-times-new-roman  { font-family: 'Times New Roman', serif; }
+  .ql-font-courier-new      { font-family: 'Courier New', monospace; }
+  .ql-font-georgia          { font-family: Georgia, serif; }
+  .ql-font-verdana          { font-family: Verdana, sans-serif; }
+
+  /* Show font names in the dropdown using their actual typeface */
+  .ql-picker.ql-font .ql-picker-label::before,
+  .ql-picker.ql-font .ql-picker-item::before { content: 'Sans Serif'; }
+
+  .ql-picker.ql-font .ql-picker-label[data-value=calibri]::before,
+  .ql-picker.ql-font .ql-picker-item[data-value=calibri]::before
+    { content: 'Calibri'; font-family: Calibri, sans-serif; }
+
+  .ql-picker.ql-font .ql-picker-label[data-value=arial]::before,
+  .ql-picker.ql-font .ql-picker-item[data-value=arial]::before
+    { content: 'Arial'; font-family: Arial, sans-serif; }
+
+  .ql-picker.ql-font .ql-picker-label[data-value=times-new-roman]::before,
+  .ql-picker.ql-font .ql-picker-item[data-value=times-new-roman]::before
+    { content: 'Times New Roman'; font-family: 'Times New Roman', serif; }
+
+  .ql-picker.ql-font .ql-picker-label[data-value=courier-new]::before,
+  .ql-picker.ql-font .ql-picker-item[data-value=courier-new]::before
+    { content: 'Courier New'; font-family: 'Courier New', monospace; }
+
+  .ql-picker.ql-font .ql-picker-label[data-value=georgia]::before,
+  .ql-picker.ql-font .ql-picker-item[data-value=georgia]::before
+    { content: 'Georgia'; font-family: Georgia, serif; }
+
+  .ql-picker.ql-font .ql-picker-label[data-value=verdana]::before,
+  .ql-picker.ql-font .ql-picker-item[data-value=verdana]::before
+    { content: 'Verdana'; font-family: Verdana, sans-serif; }
+
+  /* ── Preview table ── */
+  #preview-wrap { overflow-x: auto; margin-top: 12px; }
+  #preview-wrap table { border-collapse: collapse; font-size: 12px; width: 100%; }
+  #preview-wrap th {
+    background: var(--blue); color: #fff;
+    padding: 6px 10px; text-align: left; font-weight: 600;
+  }
+  #preview-wrap th.cb-col, #preview-wrap td.cb-col {
+    width: 36px; text-align: center; padding: 4px 6px;
+  }
+  #preview-wrap td { padding: 5px 10px; border-bottom: 1px solid var(--border); }
+  #preview-wrap tr:nth-child(even) td { background: var(--gray); }
+  #preview-wrap tr.row-unchecked td { color: #bbb; text-decoration: line-through; }
+  #preview-wrap input[type=checkbox] { cursor: pointer; width: 15px; height: 15px; }
+
+  /* ── Pagination ── */
+  .pagination {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 4px; font-size: 12px; color: var(--sub);
+  }
+  .pagination button {
+    padding: 4px 12px; border: 1px solid var(--border);
+    border-radius: 5px; background: #fff; cursor: pointer;
+    font-size: 12px; font-weight: 600; color: var(--blue);
+  }
+  .pagination button:hover:not(:disabled) { background: var(--blue-lt); }
+  .pagination button:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ── Progress ── */
+  #progress-wrap { display: none; margin-top: 16px; }
+  #progress-bar-outer {
+    height: 10px; background: var(--border); border-radius: 8px; overflow: hidden;
+  }
+  #progress-bar { height: 100%; width: 0%; background: var(--blue); transition: width .3s; }
+  #progress-label { font-size: 12px; color: var(--sub); margin-top: 6px; text-align: center; }
+
+  /* ── Buttons ── */
+  .btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { opacity: .88; }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-secondary { background: var(--gray); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: #e4e7ec; }
+
+  /* ── Result banner ── */
+  #result {
+    display: none;
+    padding: 14px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 16px;
+    line-height: 1.7;
+  }
+  #result.success { background: #e6f9ef; border: 1px solid #a3d9b8; color: var(--green); }
+  #result.error   { background: #fde8e8; border: 1px solid #f0b0b0; color: var(--red); }
+
+  /* ── Error list ── */
+  #error-list { margin-top: 8px; font-size: 12px; }
+  #error-list li { margin-left: 16px; }
+
+  .hint { font-size: 11px; color: #999; margin-top: 4px; }
+
+  /* ── Modal ── */
+  #modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+  #modal-overlay.open { display: flex; }
+  #modal-box {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.22);
+    padding: 28px 28px 22px;
+    width: 360px;
+    max-width: 90vw;
+    animation: modal-in .18s ease;
+  }
+  @keyframes modal-in {
+    from { transform: scale(.94); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  #modal-icon { font-size: 32px; margin-bottom: 10px; }
+  #modal-title {
+    font-size: 16px; font-weight: 700;
+    color: var(--text); margin-bottom: 8px;
+  }
+  #modal-message {
+    font-size: 13px; color: var(--sub);
+    line-height: 1.6; margin-bottom: 22px;
+  }
+  #modal-message strong { color: var(--text); }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-actions .btn { padding: 8px 20px; font-size: 13px; }
+  #modal-cancel { background: var(--gray); color: var(--text); border: 1px solid var(--border); }
+  #modal-cancel:hover { background: #e4e7ec; }
+  #modal-confirm-btn { background: var(--blue); color: #fff; }
+  #modal-confirm-btn:hover { opacity: .88; }
+  #modal-confirm-btn.danger { background: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+    <rect width="28" height="28" rx="6" fill="white" fill-opacity=".15"/>
+    <path d="M4 8l10 8 10-8" stroke="white" stroke-width="2" stroke-linecap="round"/>
+    <rect x="4" y="8" width="20" height="14" rx="2" stroke="white" stroke-width="2"/>
+  </svg>
+  <h1>Bulk Email Sender</h1>
+  <small>Outlook · Bilingual · Rich Text</small>
+</header>
+
+<div class="container">
+
+  <!-- Step 1: Excel -->
+  <div class="card">
+    <div class="card-title">&#9312; Load Recipients (Excel)</div>
+    <label>Excel File Path</label>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <input type="text" id="excel-path" placeholder="C:\Users\you\Documents\recipients.xlsx"
+             style="flex:1" oninput="pathChanged()">
+      <button class="btn btn-secondary" onclick="browseFile()" style="white-space:nowrap; padding:8px 16px;">
+        &#128193; Browse
+      </button>
+      <button class="btn btn-primary" id="btn-load" onclick="loadExcel()"
+              style="white-space:nowrap; padding:8px 16px;" disabled>
+        Load
+      </button>
+    </div>
+    <p class="hint" style="margin-top:6px">
+      Click Browse to pick your file, or paste the full path then click Load.
+      You can reload the same file anytime after updating it.
+    </p>
+    <div id="file-info"></div>
+    <div id="row-actions" style="display:none; margin-top:10px; display:none; gap:8px; align-items:center;">
+      <button class="btn btn-secondary" onclick="selectAllRows()" style="padding:5px 14px; font-size:12px;">
+        &#9745; Select All
+      </button>
+      <button class="btn btn-secondary" onclick="deselectAllRows()" style="padding:5px 14px; font-size:12px;">
+        &#9744; Deselect All
+      </button>
+      <span id="selection-count" style="font-size:12px; color:var(--sub);"></span>
+    </div>
+    <div id="preview-wrap"></div>
+  </div>
+
+  <!-- Step 2: Column mapping -->
+  <div class="card" id="step2" style="display:none">
+    <div class="card-title">② Map Columns</div>
+    <div class="row">
+      <div class="field">
+        <label>Email Address Column</label>
+        <select id="col-email"></select>
+      </div>
+      <div class="field">
+        <label>Language Column <span style="font-weight:400">(values: English / French / EN / FR)</span></label>
+        <select id="col-lang"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Compose -->
+  <div class="card" id="step3" style="display:none">
+    <div class="card-title">③ Compose Emails</div>
+
+    <!-- Placeholder chips -->
+    <div id="ph-bar"><span class="ph-label">Placeholders:</span></div>
+    <p class="hint" style="margin-bottom:12px">Click a placeholder chip to insert it at your cursor, or type [ColumnName] directly.</p>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('en')">🇬🇧 English</button>
+      <button class="tab-btn"        onclick="switchTab('fr')">🇫🇷 French</button>
+    </div>
+
+    <!-- English panel -->
+    <div class="tab-panel active" id="panel-en">
+      <div style="padding:14px 0 10px">
+        <label>Subject</label>
+        <input type="text" id="subject-en" placeholder="Your subject — use [ColumnName] for personalization">
+      </div>
+      <div class="editor-wrap">
+        <div id="quill-en"></div>
+      </div>
+    </div>
+
+    <!-- French panel -->
+    <div class="tab-panel" id="panel-fr">
+      <div style="padding:14px 0 10px">
+        <label>Sujet</label>
+        <input type="text" id="subject-fr" placeholder="Votre sujet — utilisez [NomColonne] pour personnaliser">
+      </div>
+      <div class="editor-wrap">
+        <div id="quill-fr"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Send -->
+  <div class="card" id="step4" style="display:none">
+    <div class="card-title">④ Send</div>
+    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
+      <button class="btn btn-primary" id="btn-send" onclick="sendEmails()">
+        &#128248;&nbsp; Send Selected Emails
+      </button>
+      <button class="btn btn-secondary" id="btn-preview" onclick="previewEmail()">
+        👁&nbsp; Preview in Outlook
+      </button>
+      <span style="font-size:12px; color:var(--sub)">
+        Make sure <strong>Outlook is open</strong> before sending.<br>
+        <span style="font-weight:400">Preview opens one draft window per selected row — no emails are sent.</span>
+      </span>
+    </div>
+    <div id="progress-wrap">
+      <div id="progress-bar-outer"><div id="progress-bar"></div></div>
+      <div id="progress-label"></div>
+    </div>
+    <div id="result"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── State ──────────────────────────────────────────────────
+let excelRows    = [];
+let columns      = [];
+let activeTab    = 'en';
+let lastFocused  = null;
+let previewRows  = [];
+let previewCols  = [];
+let currentPage  = 1;
+const PAGE_SIZE  = 20;
+let selectedRows = new Set();
+
+// ── File path input ────────────────────────────────────────
+function pathChanged() {
+  const val = document.getElementById('excel-path').value.trim();
+  document.getElementById('btn-load').disabled = (val === '');
+}
+
+function browseFile() {
+  // Ask the PowerShell server to open a Windows file picker and return the path
+  fetch('/browse-file')
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok && data.path) {
+        document.getElementById('excel-path').value = data.path;
+        document.getElementById('btn-load').disabled = false;
+        loadExcel();   // auto-load once path is picked
+      }
+    })
+    .catch(() => alert('Could not open file browser. Paste the path manually.'));
+}
+
+function loadExcel() {
+  const path = document.getElementById('excel-path').value.trim();
+  if (!path) return;
+
+  document.getElementById('file-info').textContent = 'Reading file...';
+  document.getElementById('btn-load').disabled = true;
+
+  fetch('/read-excel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: path })
+  })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('btn-load').disabled = false;
+      if (!data.ok) {
+        document.getElementById('file-info').textContent = 'Error: ' + data.error;
+        return;
+      }
+      excelRows   = data.rows_all || [];
+      columns     = data.columns;
+      previewRows = excelRows;
+      previewCols = data.columns;
+      currentPage = 1;
+
+      // Tick every row by default on (re)load
+      selectedRows = new Set(excelRows.map((_, i) => i));
+
+      // Show select/deselect buttons
+      const ra = document.getElementById('row-actions');
+      ra.style.display = 'flex';
+
+      const fileName = path.split('\\').pop().split('/').pop();
+      document.getElementById('file-info').textContent =
+        '\u2705 ' + fileName + ' \u2014 ' + data.rows + ' recipient(s) loaded';
+
+      renderPreviewPage();
+      populateSelects(data.columns);
+      buildChips(data.columns);
+      ['step2','step3','step4'].forEach(id =>
+        document.getElementById(id).style.display = '');
+    })
+    .catch(err => {
+      document.getElementById('btn-load').disabled = false;
+      document.getElementById('file-info').textContent = 'Error: ' + err;
+    });
+}
+
+// FIX 2: Paginated preview with checkboxes
+function renderPreviewPage() {
+  const cols       = previewCols;
+  const totalRows  = previewRows.length;
+  const totalPages = Math.ceil(totalRows / PAGE_SIZE);
+  const start      = (currentPage - 1) * PAGE_SIZE;
+  const pageRows   = previewRows.slice(start, start + PAGE_SIZE);
+
+  // Select-all state for current page
+  const pageIndices  = pageRows.map((_, i) => start + i);
+  const allChecked   = pageIndices.every(i => selectedRows.has(i));
+  const noneChecked  = pageIndices.every(i => !selectedRows.has(i));
+
+  let html = '<table>';
+  // Header row with select-all checkbox
+  html += '<tr>';
+  html += `<th class="cb-col"><input type="checkbox" id="chk-all"
+             title="Select / deselect all on this page"
+             ${allChecked ? 'checked' : ''}
+             ${(!allChecked && !noneChecked) ? 'data-indeterminate="true"' : ''}
+             onchange="togglePageAll(this.checked)"></th>`;
+  html += cols.map(c => `<th>${c}</th>`).join('');
+  html += '</tr>';
+
+  pageRows.forEach((r, i) => {
+    const absIdx  = start + i;
+    const checked = selectedRows.has(absIdx);
+    html += `<tr class="${checked ? '' : 'row-unchecked'}">`;
+    html += `<td class="cb-col"><input type="checkbox" data-idx="${absIdx}"
+               ${checked ? 'checked' : ''}
+               onchange="toggleRow(${absIdx}, this.checked)"></td>`;
+    html += cols.map(c => `<td>${r[c] || ''}</td>`).join('');
+    html += '</tr>';
+  });
+  html += '</table>';
+
+  // Count summary
+  const checkedCount = selectedRows.size;
+  if (totalPages > 1) {
+    html += `<div class="pagination">`;
+    html += `<button onclick="goPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>&lsaquo; Prev</button>`;
+    html += `<span>Page ${currentPage} of ${totalPages} &nbsp;&bull;&nbsp; ${checkedCount} of ${totalRows} selected</span>`;
+    html += `<button onclick="goPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>`;
+    html += `</div>`;
+  } else {
+    html += `<div class="pagination"><span>${checkedCount} of ${totalRows} row(s) selected</span></div>`;
+  }
+
+  document.getElementById('preview-wrap').innerHTML = html;
+
+  // Set indeterminate state (can't do in HTML)
+  const chkAll = document.getElementById('chk-all');
+  if (chkAll && !allChecked && !noneChecked) chkAll.indeterminate = true;
+
+  updateSelectionCount();
+}
+
+function toggleRow(idx, checked) {
+  if (checked) selectedRows.add(idx);
+  else         selectedRows.delete(idx);
+  renderPreviewPage();
+}
+
+function togglePageAll(checked) {
+  const start      = (currentPage - 1) * PAGE_SIZE;
+  const pageCount  = Math.min(PAGE_SIZE, previewRows.length - start);
+  for (let i = start; i < start + pageCount; i++) {
+    if (checked) selectedRows.add(i);
+    else         selectedRows.delete(i);
+  }
+  renderPreviewPage();
+}
+
+function goPage(p) {
+  const totalPages = Math.ceil(previewRows.length / PAGE_SIZE);
+  if (p < 1 || p > totalPages) return;
+  currentPage = p;
+  renderPreviewPage();
+}
+
+function selectAllRows() {
+  excelRows.forEach((_, i) => selectedRows.add(i));
+  renderPreviewPage();
+}
+
+function deselectAllRows() {
+  selectedRows.clear();
+  renderPreviewPage();
+}
+
+function updateSelectionCount() {
+  const el = document.getElementById('selection-count');
+  if (el) el.textContent = selectedRows.size + ' of ' + excelRows.length + ' selected';
+}
+
+function populateSelects(cols) {
+  ['col-email','col-lang'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = cols.map(c => `<option value="${c}">${c}</option>`).join('');
+  });
+  // Auto-guess common names
+  const guess = (id, hints) => {
+    const sel = document.getElementById(id);
+    const match = cols.find(c => hints.some(h => c.toLowerCase().includes(h)));
+    if (match) sel.value = match;
+  };
+  guess('col-email', ['email','mail','e-mail']);
+  guess('col-lang',  ['lang','language','langue']);
+}
+
+function buildChips(cols) {
+  const bar = document.getElementById('ph-bar');
+  bar.innerHTML = '<span class="ph-label">Placeholders:</span>';
+  cols.forEach(col => {
+    const chip = document.createElement('span');
+    chip.className = 'ph-chip';
+    chip.textContent = `[${col}]`;
+    chip.onclick = () => insertPlaceholder(`[${col}]`);
+    bar.appendChild(chip);
+  });
+}
+
+// FIX 3: Insert placeholder into whichever field was last focused —
+// subject input (plain text) or rich-text editor
+function insertPlaceholder(text) {
+  if (!lastFocused) {
+    lastFocused = { _quill: true, lang: activeTab };
+  }
+
+  const el = lastFocused;
+
+  if (el && el.tagName === 'INPUT') {
+    // Subject field — insert at cursor
+    const start = el.selectionStart;
+    const end   = el.selectionEnd;
+    el.value = el.value.slice(0, start) + text + el.value.slice(end);
+    el.selectionStart = el.selectionEnd = start + text.length;
+    el.focus();
+  } else {
+    // Quill editor — insert at current selection
+    const q = activeTab === 'en' ? quillEN : quillFR;
+    const range = q.getSelection(true);
+    q.insertText(range ? range.index : q.getLength(), text, 'user');
+    q.focus();
+  }
+}
+
+// ── Quill editors ──────────────────────────────────────────
+// Register fonts
+const Font = Quill.import('formats/font');
+Font.whitelist = ['calibri','arial','times-new-roman','courier-new','georgia','verdana'];
+Quill.register(Font, true);
+
+// Register explicit pt sizes
+const Size = Quill.import('attributors/style/size');
+Size.whitelist = ['8pt','9pt','10pt','11pt','12pt','14pt','16pt','18pt','24pt','36pt'];
+Quill.register(Size, true);
+
+const quillToolbar = [
+  [{ font: ['', 'calibri', 'arial', 'times-new-roman', 'courier-new', 'georgia', 'verdana'] }],
+  [{ size: ['8pt','9pt','10pt','11pt','12pt','14pt','16pt','18pt','24pt','36pt'] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ color: [] }, { background: [] }],
+  [{ list: 'ordered' }, { list: 'bullet' }],
+  [{ indent: '-1' }, { indent: '+1' }],
+  [{ align: [] }],
+  ['link', 'clean']
+];
+
+const quillEN = new Quill('#quill-en', {
+  theme: 'snow',
+  placeholder: 'Write your English email here...',
+  modules: { toolbar: quillToolbar }
+});
+quillEN.format('font', 'calibri');
+quillEN.format('size', '11pt');
+
+const quillFR = new Quill('#quill-fr', {
+  theme: 'snow',
+  placeholder: 'Rédigez votre email français ici...',
+  modules: { toolbar: quillToolbar }
+});
+quillFR.format('font', 'calibri');
+quillFR.format('size', '11pt');
+
+// Track last focused field — Quill editors and subject inputs
+quillEN.on('selection-change', (range) => {
+  if (range) { lastFocused = null; activeTab = 'en'; }
+});
+quillFR.on('selection-change', (range) => {
+  if (range) { lastFocused = null; activeTab = 'fr'; }
+});
+['subject-en','subject-fr'].forEach(id => {
+  document.getElementById(id).addEventListener('focus', function() {
+    lastFocused = this;
+  });
+});
+
+// ── Tabs ───────────────────────────────────────────────────
+function switchTab(lang) {
+  activeTab = lang;
+  document.querySelectorAll('.tab-btn').forEach((b, i) =>
+    b.classList.toggle('active', (i === 0) === (lang === 'en')));
+  document.getElementById('panel-en').classList.toggle('active', lang === 'en');
+  document.getElementById('panel-fr').classList.toggle('active', lang === 'fr');
+}
+
+// ── Modal confirm dialog ────────────────────────────────────
+let modalResolve = null;
+
+function showConfirm({ icon, title, message, confirmText, danger = false }) {
+  return new Promise(resolve => {
+    document.getElementById('modal-icon').innerHTML          = icon;
+    document.getElementById('modal-title').innerHTML         = title;
+    document.getElementById('modal-message').innerHTML       = message;
+    document.getElementById('modal-confirm-btn').innerHTML   = confirmText;
+    document.getElementById('modal-confirm-btn').className   =
+      'btn' + (danger ? ' danger' : '');
+    document.getElementById('modal-overlay').classList.add('open');
+    modalResolve = (result) => {
+      document.getElementById('modal-overlay').classList.remove('open');
+      resolve(result);
+    };
+  });
+}
+
+// Close modal if overlay background is clicked
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) modalResolve(false);
+});
+
+// ── Preview ────────────────────────────────────────────────
+async function previewEmail() {
+  if (!excelRows.length) { alert('Please load an Excel file first.'); return; }
+  if (selectedRows.size === 0) { alert('No rows selected. Please tick at least one row.'); return; }
+
+  const subjectEN = document.getElementById('subject-en').value.trim();
+  const subjectFR = document.getElementById('subject-fr').value.trim();
+  const bodyEN    = quillEN.root.innerHTML;
+  const bodyFR    = quillFR.root.innerHTML;
+  const colEmail  = document.getElementById('col-email').value;
+  const colLang   = document.getElementById('col-lang').value;
+
+  if (!subjectEN) { alert('Please enter an English subject first.'); return; }
+  if (!bodyEN || bodyEN === '<p><br></p>') { alert('Please write the English body first.'); return; }
+
+  const btn = document.getElementById('btn-preview');
+
+  // Build selected rows list before confirm so we can show the count
+  const rowsToPreview = Array.from(selectedRows)
+    .sort((a, b) => a - b)
+    .map(i => excelRows[i]);
+
+  const confirmed = await showConfirm({
+    icon: '&#128065;',
+    title: 'Preview Emails',
+    message: 'Open <strong>' + rowsToPreview.length + ' draft window(s)</strong> in Outlook?<br>No emails will be sent.',
+    confirmText: 'Open Previews'
+  });
+  if (!confirmed) return;
+
+  btn.disabled = true;
+  btn.textContent = 'Opening...';
+
+  fetch('/preview-all', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      rows: rowsToPreview,
+      colEmail, colLang, subjectEN, subjectFR, bodyEN, bodyFR
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data.ok) { alert('Preview failed: ' + data.error); }
+    btn.disabled = false;
+    btn.innerHTML = '&#128065;&nbsp; Preview in Outlook';
+  })
+  .catch(err => {
+    alert('Could not reach server: ' + err);
+    btn.disabled = false;
+    btn.innerHTML = '&#128065;&nbsp; Preview in Outlook';
+  });
+}
+
+// ── Send ───────────────────────────────────────────────────
+async function sendEmails() {
+  const subjectEN = document.getElementById('subject-en').value.trim();
+  const subjectFR = document.getElementById('subject-fr').value.trim();
+  const bodyEN    = quillEN.root.innerHTML;
+  const bodyFR    = quillFR.root.innerHTML;
+  const colEmail  = document.getElementById('col-email').value;
+  const colLang   = document.getElementById('col-lang').value;
+
+  if (!subjectEN) { alert('English subject is required.'); return; }
+  if (!bodyEN || bodyEN === '<p><br></p>') { alert('English body is empty.'); return; }
+  if (selectedRows.size === 0) { alert('No rows selected. Please tick at least one row.'); return; }
+
+  // Only send selected rows
+  const rowsToSend = Array.from(selectedRows).sort((a,b) => a - b).map(i => excelRows[i]);
+
+  const confirmed = await showConfirm({
+    icon: '&#128248;',
+    title: 'Send Emails',
+    message: 'Send emails to <strong>' + rowsToSend.length + ' recipient(s)</strong>?<br>This cannot be undone.',
+    confirmText: 'Send',
+    danger: true
+  });
+  if (!confirmed) return;
+
+  const btn = document.getElementById('btn-send');
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '30%';
+  document.getElementById('progress-label').textContent =
+    'Sending to ' + rowsToSend.length + ' recipient(s)...';
+  document.getElementById('result').style.display = 'none';
+
+  fetch('/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      rows: rowsToSend,
+      colEmail, colLang, subjectEN, subjectFR, bodyEN, bodyFR
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('progress-bar').style.width = '100%';
+    document.getElementById('progress-label').textContent = 'Done!';
+
+    const res = document.getElementById('result');
+    if (data.ok) {
+      let html = '\u2705 <strong>Sent ' + data.sent + ' email(s)</strong>';
+      if (data.skipped) html += '<br>\u26a0\ufe0f Skipped ' + data.skipped + ' rows (empty email address)';
+      if (data.errors && data.errors.length) {
+        html += '<br>\u274c ' + data.errors.length + ' error(s):<ul id="error-list">' +
+          data.errors.map(e => '<li>' + e.email + ': ' + e.error + '</li>').join('') + '</ul>';
+      }
+      res.className = 'success';
+      res.innerHTML = html;
+    } else {
+      res.className = 'error';
+      res.innerHTML = '\u274c Error: ' + data.error;
+    }
+    res.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Send Selected Emails';
+  })
+  .catch(err => {
+    document.getElementById('result').className = 'error';
+    document.getElementById('result').innerHTML = '\u274c Could not reach server: ' + err;
+    document.getElementById('result').style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Send Selected Emails';
+  });
+}
+</script>
+<!-- ── Modal dialog ── -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div id="modal-icon"></div>
+    <div id="modal-title"></div>
+    <div id="modal-message"></div>
+    <div class="modal-actions">
+      <button class="btn" id="modal-cancel" onclick="modalResolve(false)">Cancel</button>
+      <button class="btn" id="modal-confirm-btn" onclick="modalResolve(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
