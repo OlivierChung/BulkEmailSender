@@ -199,19 +199,11 @@ try {
             # console window while TopMost keeps the dialog visible.
             $script = @'
 Add-Type -AssemblyName System.Windows.Forms
-[System.Windows.Forms.Application]::EnableVisualStyles()
-$owner = New-Object System.Windows.Forms.Form
-$owner.TopMost       = $true
-$owner.ShowInTaskbar = $false
-$owner.StartPosition = "CenterScreen"
-$owner.Size          = New-Object System.Drawing.Size(1,1)
-$owner.Show()
 $dlg = New-Object System.Windows.Forms.OpenFileDialog
 $dlg.Title            = "Select your Excel file"
 $dlg.Filter           = "Excel Files|*.xlsx;*.xls;*.xlsm"
 $dlg.InitialDirectory = [Environment]::GetFolderPath("MyDocuments")
-if ($dlg.ShowDialog($owner) -eq "OK") { $dlg.FileName }
-$owner.Dispose()
+if ($dlg.ShowDialog() -eq "OK") { $dlg.FileName }
 '@
             $encoded  = [Convert]::ToBase64String(
                             [System.Text.Encoding]::Unicode.GetBytes($script))
