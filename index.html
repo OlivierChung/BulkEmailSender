@@ -462,6 +462,19 @@
 
 </div><!-- /container -->
 
+<!-- ── Modal dialog ── -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div id="modal-icon"></div>
+    <div id="modal-title"></div>
+    <div id="modal-message"></div>
+    <div class="modal-actions">
+      <button class="btn" id="modal-cancel" onclick="modalResolve(false)">Cancel</button>
+      <button class="btn" id="modal-confirm-btn" onclick="modalResolve(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── State ──────────────────────────────────────────────────
 let excelRows    = [];
@@ -902,18 +915,6 @@ async function sendEmails() {
   });
 }
 </script>
-<!-- ── Modal dialog ── -->
-<div id="modal-overlay">
-  <div id="modal-box">
-    <div id="modal-icon"></div>
-    <div id="modal-title"></div>
-    <div id="modal-message"></div>
-    <div class="modal-actions">
-      <button class="btn" id="modal-cancel" onclick="modalResolve(false)">Cancel</button>
-      <button class="btn" id="modal-confirm-btn" onclick="modalResolve(true)">Confirm</button>
-    </div>
-  </div>
-</div>
 
 </body>
 </html>
